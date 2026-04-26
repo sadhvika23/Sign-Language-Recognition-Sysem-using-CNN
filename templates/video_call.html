@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Bridge Connect - Video Call</title>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            height: 100vh;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .video-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .video-header {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 1000;
+        }
+
+        .partner-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .partner-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .partner-details h3 {
+            font-size: 1.1rem;
+            margin-bottom: 3px;
+            font-weight: 600;
+        }
+
+        .ability-badge {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .connection-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 25px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(10px);
+            z-index: 1001;
+        }
+
+        .connection-status.connected {
+            background: rgba(76, 175, 80, 0.9);
+            color: white;
+        }
+
+        .connection-status.connecting {
+            background: rgba(255, 193, 7, 0.9);
+            color: #333;
+        }
+
+        .connection-status.disconnected {
+            background: rgba(244, 67, 54, 0.9);
+            color: white;
+        }
+
+        .connection-status .pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .video-main {
+            flex: 1;
+            display: flex;
+            position: relative;
+            background: #000;
+        }
+
+        .remote-video {
+            flex: 1;
+            background: linear-gradient(45deg, #1a1a2e, #16213e);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .remote-video video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .remote-placeholder {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .remote-placeholder i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .remote-placeholder h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .remote-placeholder p {
+            font-size: 1rem;
+            opacity: 0.7;
+        }
+
+        .local-video {
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            width: 220px;
+            height: 165px;
+            background: #333;
+            border-radius: 15px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .local-video:hover {
+            transform: scale(1.05);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .local-video.expanded {
+            width: 400px;
+            height: 300px;
+            bottom: 25px;
+            right: 25px;
+        }
+
+        .local-video video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 50px;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+
+        .control-btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1.3rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+
+        .control-btn:hover::before {
+            width: 100%;
+            height: 100%;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn.mic {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .control-btn.mic.muted {
+            background: linear-gradient(45deg, #f44336, #da190b);
+        }
+
+        .control-btn.camera {
+            background: linear-gradient(45deg, #2196F3, #1976D2);
+            color: white;
+        }
+
+        .control-btn.camera.off {
+            background: linear-gradient(45deg, #f44336, #da190b);
+        }
+
+        .control-btn.end-call {
+            background: linear-gradient(45deg, #f44336, #da190b);
+            color: white;
+            width: 65px;
+            height: 65px;
+        }
+
+        .control-btn.screen-share {
+            background: linear-gradient(45deg, #9C27B0, #7B1FA2);
+            color: white;
+        }
+
+        .communication-panel {
+            position: absolute;
+            top: 90px;
+            left: 25px;
+            width: 380px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(20px);
+            max-height: 70vh;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .communication-panel.minimized {
+            height: 60px;
+            overflow: hidden;
+            padding: 15px 25px;
+        }
+
+        .panel-header {
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.1rem;
+        }
+
+        .minimize-btn {
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            color: #666;
+            transition: all 0.3s ease;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .minimize-btn:hover {
+            background: rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+
+        .messages {
+            max-height: 250px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border: 1px solid #e9ecef;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 80%;
+            animation: messageSlide 0.3s ease;
+        }
+
+        .message-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .message-text {
+            flex: 1;
+            word-wrap: break-word;
+        }
+
+        .message-audio {
+            cursor: pointer;
+            padding: 5px 8px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.2);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 30px;
+            height: 30px;
+        }
+
+        .message-audio:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .message-audio i {
+            font-size: 14px;
+            color: inherit;
+        }
+
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.sent {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.received {
+            background: white;
+            color: #333;
+            border: 1px solid #e9ecef;
+        }
+
+        .message-text {
+            font-size: 0.95rem;
+            margin-bottom: 5px;
+            line-height: 1.4;
+        }
+
+        .message-translation {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            font-style: italic;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .message-input {
+            flex: 1;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            padding: 12px 20px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .send-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .action-btn:hover {
+            background: #f8f9fa;
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .action-btn.speech {
+            color: #4CAF50;
+            border-color: #4CAF50;
+        }
+
+        .action-btn.speech:hover {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .action-btn.sign {
+            color: #2196F3;
+            border-color: #2196F3;
+        }
+
+        .action-btn.sign:hover {
+            background: #2196F3;
+            color: white;
+        }
+
+        .sign-detection {
+            margin-top: 20px;
+            padding: 15px;
+            background: linear-gradient(45deg, #e3f2fd, #bbdefb);
+            border-radius: 15px;
+            text-align: center;
+            min-height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .sign-detection.active {
+            background: linear-gradient(45deg, #c8e6c9, #a5d6a7);
+            border-color: #4CAF50;
+        }
+
+        .sign-detection span {
+            font-weight: 600;
+            font-size: 1rem;
+            color: #333;
+        }
+
+        .sign-info {
+            margin-bottom: 20px;
+        }
+
+        .info-badge {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            box-shadow: 0 3px 10px rgba(76, 175, 80, 0.3);
+        }
+
+        .info-badge i {
+            font-size: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .communication-panel {
+                width: 320px;
+                left: 15px;
+                top: 70px;
+                right: 15px;
+            }
+
+            .local-video {
+                width: 150px;
+                height: 112px;
+                bottom: 100px;
+            }
+
+            .video-controls {
+                bottom: 20px;
+                gap: 10px;
+                padding: 12px 15px;
+            }
+
+            .control-btn {
+                width: 45px;
+                height: 45px;
+                font-size: 1.1rem;
+            }
+
+            .control-btn.end-call {
+                width: 55px;
+                height: 55px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="video-container">
+        <div class="video-header">
+            <div class="partner-info">
+                <div class="partner-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="partner-details">
+                    <h3 id="partnerName">Partner</h3>
+                    <div class="ability-badge" id="partnerAbility">
+                        <i class="fas fa-circle"></i>
+                        Loading...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="connection-status connecting" id="connectionStatus">
+            <div class="pulse"></div>
+            Connecting
+        </div>
+
+        <div class="video-main">
+            <div class="remote-video">
+                <video id="remoteVideo" autoplay playsinline style="display:none;"></video>
+                <div class="remote-placeholder" id="remotePlaceholder">
+                    <i class="fas fa-video"></i>
+                    <h3>Waiting for Partner</h3>
+                    <p>Your partner's video will appear here</p>
+                </div>
+                <div class="sign-video-container">
+                    <img src="{{ url_for('video_feed') }}" id="signVideoFeed"
+                        style="width:100%; height:100%; object-fit:cover; border-radius:12px;">
+                </div>
+            </div>
+
+            <div class="local-video">
+                <video id="localVideo" autoplay muted playsinline></video>
+            </div>
+
+            <div class="communication-panel" id="communicationPanel">
+                <div class="panel-header">
+                    <span>Communication</span>
+                    <button class="minimize-btn" id="minimizeBtn">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                </div>
+
+                <div class="panel-content">
+                    <div class="sign-info">
+                        <div class="info-badge">
+                            <i class="fas fa-hand-paper"></i>
+                            <span>Left Hand Sign Language Supported</span>
+                        </div>
+                    </div>
+
+                    <div class="messages" id="messages"></div>
+
+                    <div class="input-group">
+                        <input type="text" class="message-input" id="messageInput" placeholder="Type a message...">
+                        <button class="send-btn" id="sendBtn">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="action-btn" id="speechBtn">
+                            <i class="fas fa-microphone"></i>
+                            <span>Speech</span>
+                        </button>
+                        <button class="action-btn" id="signBtn">
+                            <i class="fas fa-hand-paper"></i>
+                            <span>Sign</span>
+                        </button>
+                    </div>
+
+                    <div class="sign-detection" id="signDetection">
+                        <span id="signText">Sign language detection ready</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="video-controls">
+                <button class="control-btn mic" id="micBtn">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <button class="control-btn camera" id="cameraBtn">
+                    <i class="fas fa-video"></i>
+                </button>
+                <button class="control-btn screen-share" id="screenShareBtn">
+                    <i class="fas fa-desktop"></i>
+                </button>
+                <button class="control-btn end-call" id="endCallBtn">
+                    <i class="fas fa-phone-slash"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+
+    <script>
+        const socket = io();
+        let userAbility = null;
+        let partnerAbility = null;
+        let isMicMuted = false;
+        let isCameraOff = false;
+
+        // Local storage functions for user ability persistence
+        function saveUserAbilityToLocalStorage(user_id, ability) {
+            try {
+                // Get existing user data or create new dict
+                let userData = JSON.parse(localStorage.getItem('userData') || '{}');
+
+                // Update user ability
+                userData[user_id] = {
+                    user_type: ability,
+                    last_updated: new Date().toISOString()
+                };
+
+                // Save back to localStorage
+                localStorage.setItem('userData', JSON.stringify(userData));
+                console.log('User ability saved to localStorage:', { user_id, ability, userData });
+            } catch (error) {
+                console.error('Error saving user ability to localStorage:', error);
+            }
+        }
+
+        function getUserAbilityFromLocalStorage(user_id) {
+            try {
+                const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+                const userInfo = userData[user_id];
+                const ability = userInfo ? userInfo.user_type : null;
+                console.log('User ability retrieved from localStorage:', { user_id, ability, userInfo });
+                return ability;
+            } catch (error) {
+                console.error('Error retrieving user ability from localStorage:', error);
+                return null;
+            }
+        }
+
+        function clearUserAbilityFromLocalStorage(user_id = null) {
+            try {
+                if (user_id) {
+                    // Clear specific user
+                    let userData = JSON.parse(localStorage.getItem('userData') || '{}');
+                    delete userData[user_id];
+                    localStorage.setItem('userData', JSON.stringify(userData));
+                    console.log('User ability cleared from localStorage for user:', user_id);
+                } else {
+                    // Clear all user data
+                    localStorage.removeItem('userData');
+                    console.log('All user data cleared from localStorage');
+                }
+            } catch (error) {
+                console.error('Error clearing user ability from localStorage:', error);
+            }
+        }
+
+        function getAllUserDataFromLocalStorage() {
+            try {
+                const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+                console.log('All user data from localStorage:', userData);
+                return userData;
+            } catch (error) {
+                console.error('Error retrieving all user data from localStorage:', error);
+                return {};
+            }
+        }
+
+        // Initialize user ability from localStorage on page load
+        let currentUserId = null;
+
+        // Function to read user ability from localStorage using user_id
+        function readUserAbilityFromLocalStorage() {
+            // Try to get user ability from localStorage dictionary
+            const allUserData = getAllUserDataFromLocalStorage();
+            console.log('All user data from localStorage:', allUserData);
+
+            // If we have a current user ID, try to get their specific data
+            if (currentUserId && allUserData[currentUserId]) {
+                const ability = allUserData[currentUserId].user_type;
+                console.log('Found user ability for current user:', { currentUserId, ability });
+                return ability;
+            }
+
+            // Fallback: if no current user ID, try to find the most recent user
+            const userIds = Object.keys(allUserData);
+            if (userIds.length > 0) {
+                // Get the most recently updated user
+                let mostRecentUser = userIds[0];
+                let mostRecentTime = allUserData[mostRecentUser].last_updated;
+
+                for (const userId of userIds) {
+                    if (allUserData[userId].last_updated > mostRecentTime) {
+                        mostRecentTime = allUserData[userId].last_updated;
+                        mostRecentUser = userId;
+                    }
+                }
+
+                const ability = allUserData[mostRecentUser].user_type;
+                console.log('Using most recent user data as fallback:', { mostRecentUser, ability });
+                return ability;
+            }
+
+            console.log('No user ability found in localStorage');
+            return null;
+        }
+
+        // Function to initialize user ability after getting socket ID
+        function initializeUserAbility() {
+            const storedUserAbility = readUserAbilityFromLocalStorage();
+            if (storedUserAbility) {
+                userAbility = storedUserAbility;
+                console.log('User ability initialized from localStorage:', { currentUserId, userAbility });
+            } else {
+                console.log('No stored ability found in localStorage');
+            }
+        }
+
+        // Try to initialize immediately (will be updated again after socket connects)
+        initializeUserAbility();
+
+        // WebRTC variables
+        let localPeerConnection = null;
+        let localStream = null;
+        let remoteStream = null;
+        let isInitiator = false;
+
+        // DOM elements
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const remotePlaceholder = document.getElementById('remotePlaceholder');
+        const signVideoFeed = document.getElementById('signVideoFeed');
+        const messages = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const micBtn = document.getElementById('micBtn');
+        const cameraBtn = document.getElementById('cameraBtn');
+        const endCallBtn = document.getElementById('endCallBtn');
+        const speechBtn = document.getElementById('speechBtn');
+        const signBtn = document.getElementById('signBtn');
+        const signDetection = document.getElementById('signDetection');
+        const signText = document.getElementById('signText');
+        const minimizeBtn = document.getElementById('minimizeBtn');
+        const communicationPanel = document.getElementById('communicationPanel');
+        const localVideoContainer = document.querySelector('.local-video');
+
+        // WebRTC configuration
+        const configuration = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // Initialize camera immediately when page loads
+        async function initializeCamera() {
+            try {
+                // Get local media stream
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                localVideo.srcObject = localStream;
+                console.log('Local camera initialized successfully');
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                showNotification('Unable to access camera/microphone', 'error');
+            }
+        }
+
+        // Initialize WebRTC (called when partner is found)
+        async function initializeWebRTC() {
+            try {
+                // Create peer connection
+                createPeerConnection();
+
+                // Add local stream to peer connection
+                if (localStream) {
+                    localStream.getTracks().forEach(track => {
+                        localPeerConnection.addTrack(track, localStream);
+                    });
+                }
+
+            } catch (error) {
+                console.error('Error initializing WebRTC:', error);
+                showNotification('Unable to establish WebRTC connection', 'error');
+            }
+        }
+
+        function createPeerConnection() {
+            localPeerConnection = new RTCPeerConnection(configuration);
+
+            // Handle ICE candidates
+            localPeerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('webrtc_ice_candidate', {
+                        candidate: event.candidate
+                    });
+                }
+            };
+
+            // Handle remote stream
+            localPeerConnection.ontrack = (event) => {
+                remoteStream = event.streams[0];
+                remoteVideo.srcObject = remoteStream;
+                remoteVideo.style.display = 'block';
+                remotePlaceholder.style.display = 'none';
+                console.log('Remote stream received');
+            };
+
+            // Handle connection state changes
+            localPeerConnection.onconnectionstatechange = () => {
+                console.log('Connection state:', localPeerConnection.connectionState);
+                updateConnectionStatus(localPeerConnection.connectionState);
+            };
+        }
+
+        async function createOffer() {
+            try {
+                const offer = await localPeerConnection.createOffer();
+                await localPeerConnection.setLocalDescription(offer);
+
+                socket.emit('webrtc_offer', {
+                    offer: offer
+                });
+
+                isInitiator = true;
+            } catch (error) {
+                console.error('Error creating offer:', error);
+            }
+        }
+
+        async function handleOffer(offer) {
+            try {
+                await localPeerConnection.setRemoteDescription(offer);
+                const answer = await localPeerConnection.createAnswer();
+                await localPeerConnection.setLocalDescription(answer);
+
+                socket.emit('webrtc_answer', {
+                    answer: answer
+                });
+            } catch (error) {
+                console.error('Error handling offer:', error);
+            }
+        }
+
+        async function handleAnswer(answer) {
+            try {
+                await localPeerConnection.setRemoteDescription(answer);
+            } catch (error) {
+                console.error('Error handling answer:', error);
+            }
+        }
+
+        async function handleIceCandidate(candidate) {
+            try {
+                await localPeerConnection.addIceCandidate(candidate);
+            } catch (error) {
+                console.error('Error adding ICE candidate:', error);
+            }
+        }
+
+        function updateConnectionStatus(state) {
+            const statusElement = document.getElementById('connectionStatus');
+            const statusText = state.charAt(0).toUpperCase() + state.slice(1);
+
+            statusElement.className = 'connection-status';
+            statusElement.innerHTML = `<i class="fas fa-circle"></i> ${statusText}`;
+
+            if (state === 'connected') {
+                statusElement.classList.add('connected');
+            } else if (state === 'connecting') {
+                statusElement.classList.add('connecting');
+            } else {
+                statusElement.classList.add('disconnected');
+            }
+        }
+
+        // Socket event handlers
+        socket.on('partner_found', function (data) {
+            partnerAbility = data.partner_ability;
+            userAbility = data.user_ability;
+
+            document.getElementById('partnerName').textContent = 'Connected Partner';
+            document.getElementById('partnerAbility').innerHTML = `
+                <i class="fas fa-circle"></i>
+                ${partnerAbility.charAt(0).toUpperCase() + partnerAbility.slice(1)}
+            `;
+
+            // Update connection status
+            updateConnectionStatus('connecting');
+
+            // Initialize WebRTC and create offer
+            initializeWebRTC().then(() => {
+                createOffer();
+            });
+
+            showNotification('Partner found! Establishing connection...', 'success');
+        });
+
+        socket.on('webrtc_offer_received', function (data) {
+            console.log('Received WebRTC offer');
+            handleOffer(data.offer);
+        });
+
+        socket.on('webrtc_answer_received', function (data) {
+            console.log('Received WebRTC answer');
+            handleAnswer(data.answer);
+        });
+
+        socket.on('webrtc_ice_candidate_received', function (data) {
+            console.log('Received ICE candidate');
+            handleIceCandidate(data.candidate);
+        });
+
+        socket.on('receive_message', function (data) {
+            console.log('DEBUG: receive_message triggered!', data);
+            addMessage(data.message, data.sender_id === currentUserId ? 'sent' : 'received', data.translation);
+
+            console.log('Translation:', userAbility);
+            // Automatic TTS for blind users - convert all received text to speech
+            if (userAbility === 'blind') {
+                console.log('Auto TTS for blind user - converting message to speech:', data.message);
+                if ('speechSynthesis' in window) {
+                    // Cancel any ongoing speech to prevent overlap
+                    speechSynthesis.cancel();
+
+                    const utterance = new SpeechSynthesisUtterance(data.message);
+                    utterance.rate = 1.0;
+                    utterance.pitch = 1.0;
+                    utterance.volume = 1.0;
+
+                    // Add event listeners for better debugging
+                    utterance.onstart = function () {
+                        console.log('Speech synthesis started for:', data.message);
+                    };
+
+                    utterance.onend = function () {
+                        console.log('Speech synthesis ended for:', data.message);
+                    };
+
+                    utterance.onerror = function (event) {
+                        console.error('Speech synthesis error:', event.error);
+                    };
+
+                    speechSynthesis.speak(utterance);
+                } else {
+                    console.warn('Speech synthesis not supported in this browser');
+                }
+            }
+
+            // Handle translation actions based on user abilities
+            if (data.translation && data.translation.actions) {
+                data.translation.actions.forEach(action => {
+                    switch (action) {
+                        case 'display_text':
+                            // Text is already displayed in addMessage
+                            break;
+                        case 'play_speech':
+                            // Convert text to speech for blind users (backup mechanism)
+                            if (userAbility === 'blind' && 'speechSynthesis' in window) {
+                                const utterance = new SpeechSynthesisUtterance(data.message);
+                                utterance.rate = 1.0;
+                                speechSynthesis.speak(utterance);
+                            }
+                            break;
+                        case 'generate_sign':
+                            // Sign language is handled through the video feed
+                            console.log('Sign language generation requested');
+                            break;
+                    }
+                });
+            }
+
+            // Legacy TTS for deaf users receiving text (backup)
+            if (userAbility === 'deaf' && (!data.translation || !data.translation.output_type || data.translation.output_type === 'text')) {
+                socket.emit('text_to_speech', { text: data.message });
+            }
+        });
+
+        socket.on('sign_detected', function (data) {
+            signText.textContent = `${data.text} (${(data.confidence * 100).toFixed(1)}%)`;
+            signDetection.classList.add('active');
+
+            // Robust Auto-Send: If detection is confident, send as message
+            // Removed profile restriction (userAbility === 'mute') to ensure it works for everyone
+            if (data.confidence > 0.3) {
+                console.log("Auto-sharing detected sign:", data.text);
+                // 1. Show locally to sender
+                addMessage(data.text, 'sent');
+
+                // 2. Share with partner
+                socket.emit('send_message', {
+                    message: data.text,
+                    type: 'sign'
+                });
+                // addMessage(data.text, 'sent'); // handle_send_message will broadcast back via receive_message
+            }
+
+            setTimeout(() => {
+                signDetection.classList.remove('active');
+            }, 2000);
+        });
+
+        socket.on('call_ended', function () {
+            console.log('Call ended by partner');
+
+            // Close WebRTC connection
+            if (localPeerConnection) {
+                localPeerConnection.close();
+                localPeerConnection = null;
+            }
+
+            // Stop local media stream
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+
+            // Hide remote video and show placeholder
+            remoteVideo.style.display = 'none';
+            remotePlaceholder.style.display = 'flex';
+
+            // Reset UI elements
+            document.getElementById('partnerName').textContent = 'Partner';
+            document.getElementById('partnerAbility').innerHTML = '<i class="fas fa-circle"></i> Loading...';
+            updateConnectionStatus('disconnected');
+
+            showNotification('Partner ended the call', 'info');
+
+            // Redirect after a short delay
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 2000);
+        });
+
+        // Message functions
+        function playMessageAudio(messageText) {
+            console.log('Playing audio for message:', messageText);
+
+            if ('speechSynthesis' in window) {
+                // Cancel any ongoing speech to prevent overlap
+                speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(messageText);
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+
+                // Add event listeners for better debugging
+                utterance.onstart = function () {
+                    console.log('Speech synthesis started for:', messageText);
+                };
+
+                utterance.onend = function () {
+                    console.log('Speech synthesis ended for:', messageText);
+                };
+
+                utterance.onerror = function (event) {
+                    console.error('Speech synthesis error:', event.error);
+                };
+
+                speechSynthesis.speak(utterance);
+            } else {
+                console.warn('Speech synthesis not supported in this browser');
+                // Fallback to server-side TTS if available
+                socket.emit('text_to_speech', { text: messageText });
+            }
+        }
+
+        function addMessage(message, type, translation = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+
+            let content = `
+                <div class="message-content">
+                    <div class="message-text">${message}</div>
+                    <div class="message-audio" onclick="playMessageAudio('${message.replace(/'/g, "\\'")}')">
+                        <i class="fas fa-volume-up"></i>
+                    </div>
+                </div>
+            `;
+
+            if (translation && translation.output_type) {
+                content += `<div class="message-translation">Translated to: ${translation.output_type}</div>`;
+            }
+
+            messageDiv.innerHTML = content;
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (message) {
+                console.log('Sending message:', message);
+                console.log('Current user ability:', userAbility);
+                console.log('Socket connected:', socket.connected);
+                console.log('Socket ID:', socket.id);
+
+                // Test basic socket connection first
+                socket.emit('test_connection', { message: 'test' });
+
+                // Then send the actual message
+                socket.emit('send_message', {
+                    message: message,
+                    type: 'text'
+                });
+
+                // Also add message locally immediately for testing
+                addMessage(message, 'sent');
+
+                // Add a test message to verify display is working
+                // addMessage('Test message - this should appear locally', 'sent');
+
+                messageInput.value = '';
+            }
+        }
+
+        // Control functions
+        function toggleMic() {
+            if (localStream) {
+                const audioTracks = localStream.getAudioTracks();
+                audioTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+
+                isMicMuted = !isMicMuted;
+                micBtn.classList.toggle('muted');
+                micBtn.innerHTML = isMicMuted ?
+                    '<i class="fas fa-microphone-slash"></i>' :
+                    '<i class="fas fa-microphone"></i>';
+            }
+        }
+
+        function toggleCamera() {
+            if (localStream) {
+                const videoTracks = localStream.getVideoTracks();
+                videoTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+
+                isCameraOff = !isCameraOff;
+                cameraBtn.classList.toggle('off');
+                cameraBtn.innerHTML = isCameraOff ?
+                    '<i class="fas fa-video-slash"></i>' :
+                    '<i class="fas fa-video"></i>';
+            }
+        }
+
+        function endCall() {
+            // Add confirmation dialog
+            if (confirm('Are you sure you want to end the call?')) {
+                console.log('Ending call...');
+
+                // Clear user ability from localStorage on logout using current user ID
+                if (currentUserId) {
+                    clearUserAbilityFromLocalStorage(currentUserId);
+                }
+
+                // Close WebRTC connection
+                if (localPeerConnection) {
+                    localPeerConnection.close();
+                    localPeerConnection = null;
+                }
+
+                // Stop local media stream
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                    localStream = null;
+                }
+
+                // Hide remote video and show placeholder
+                remoteVideo.style.display = 'none';
+                remotePlaceholder.style.display = 'flex';
+
+                // Reset UI elements
+                document.getElementById('partnerName').textContent = 'Partner';
+                document.getElementById('partnerAbility').innerHTML = '<i class="fas fa-circle"></i> Loading...';
+                updateConnectionStatus('disconnected');
+
+                // Notify server
+                socket.emit('end_call');
+
+                showNotification('Call ended', 'info');
+
+                // Redirect after a short delay
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 1500);
+            }
+        }
+
+        function startSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                console.log("Starting Browser Speech Recognition...");
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                const recognition = new SpeechRecognition();
+
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'en-US';
+
+                recognition.onstart = function () {
+                    speechBtn.innerHTML = '<i class="fas fa-stop"></i> Stop';
+                    speechBtn.style.background = '#dc3545';
+                    speechBtn.style.color = 'white';
+                };
+
+                recognition.onresult = function (event) {
+                    const transcript = event.results[0][0].transcript;
+                    console.log('Speech detected:', transcript);
+                    socket.emit('send_message', {
+                        message: transcript,
+                        type: 'speech'
+                    });
+                    addMessage(transcript, 'sent');
+                };
+
+                recognition.onerror = function (event) {
+                    console.error('Speech recognition error:', event.error);
+                    showNotification('Browser Speech API failed, trying server...', 'warning');
+                    // Fallback to server-side recognition
+                    socket.emit('speech_to_text');
+                };
+
+                recognition.onend = function () {
+                    speechBtn.innerHTML = '<i class="fas fa-microphone"></i> Speech';
+                    speechBtn.style.background = '';
+                    speechBtn.style.color = '';
+                };
+
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn("Recognition start failed, trying server fallback");
+                    socket.emit('speech_to_text');
+                }
+            } else {
+                console.warn('Speech recognition not supported in browser, trying server...');
+                showNotification('Using Server Speech Recognition', 'info');
+                socket.emit('speech_to_text');
+            }
+        }
+
+        function showNotification(message, type) {
+            // Simple notification (you could enhance this with a toast library)
+            console.log(`${type}: ${message}`);
+        }
+
+        // Event listeners
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        // Add debugging for socket connection
+        socket.on('connect', function () {
+            console.log('Socket connected with ID:', socket.id);
+            currentUserId = socket.id;
+
+            // CRITICAL FIX: Update the video feed URL with the socket ID
+            // This allows the server to associate the video feed with the specific user
+            const signVideoImg = document.getElementById('signVideoFeed');
+            if (signVideoImg) {
+                signVideoImg.src = "{{ url_for('video_feed') }}?user_id=" + socket.id;
+                console.log('Updated video feed source with socket ID:', signVideoImg.src);
+            }
+
+            // Initialize user ability from localStorage using socket ID
+            initializeUserAbility();
+
+            // Check if we have user ability in localStorage
+            const storedAbility = getUserAbilityFromLocalStorage(currentUserId);
+            if (storedAbility) {
+                console.log('Found user ability in localStorage:', { currentUserId, storedAbility });
+                userAbility = storedAbility;
+
+                // Send profile to server to ensure it's stored there too
+                socket.emit('set_user_profile', { ability: storedAbility });
+                console.log('Sent user ability to server from localStorage');
+            }
+
+            // Notify server that we're on video call page
+            socket.emit('video_call_connected', {});
+        });
+
+        socket.on('disconnect', function () {
+            console.log('Socket disconnected');
+        });
+
+        socket.on('profile_restored', function (data) {
+            console.log('User profile restored from session:', data);
+            userAbility = data.ability;
+            // Save to localStorage for persistence using current user ID
+            if (currentUserId) {
+                saveUserAbilityToLocalStorage(currentUserId, userAbility);
+            }
+            console.log('User ability set to:', userAbility);
+        });
+
+        socket.on('profile_set', function (data) {
+            console.log('User profile set by server:', data);
+            userAbility = data.ability;
+            // Save to localStorage for persistence using current user ID
+            if (currentUserId) {
+                saveUserAbilityToLocalStorage(currentUserId, userAbility);
+            }
+            console.log('User ability saved to localStorage:', userAbility);
+        });
+
+        socket.on('test_response', function (data) {
+            console.log('Test response received:', data);
+        });
+
+        micBtn.addEventListener('click', toggleMic);
+        cameraBtn.addEventListener('click', toggleCamera);
+        endCallBtn.addEventListener('click', endCall);
+        speechBtn.addEventListener('click', startSpeechRecognition);
+
+
+        signBtn.addEventListener('click', function () {
+            // Toggle sign detection visibility
+            if (signVideoFeed.style.display === 'none') {
+                signVideoFeed.style.display = 'block';
+                remoteVideo.style.display = 'none';
+                signBtn.style.background = '#007bff';
+                signBtn.style.color = 'white';
+            } else {
+                signVideoFeed.style.display = 'none';
+                remoteVideo.style.display = 'block';
+                signBtn.style.background = '';
+                signBtn.style.color = '';
+            }
+        });
+
+        minimizeBtn.addEventListener('click', function () {
+            communicationPanel.classList.toggle('minimized');
+            const icon = this.querySelector('i');
+            icon.className = communicationPanel.classList.contains('minimized') ?
+                'fas fa-plus' : 'fas fa-minus';
+        });
+
+        // Local video click to expand
+        localVideoContainer.addEventListener('click', function () {
+            this.classList.toggle('expanded');
+        });
+
+        // Initialize on load
+        window.addEventListener('load', initializeCamera);
+
+        // Cleanup on unload
+        window.addEventListener('beforeunload', function () {
+            endCall();
+        });
+    </script>
+</body>
+
+</html>
